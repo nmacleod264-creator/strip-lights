@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#121014">
+<title>Strip Lights</title>
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.png">
+<style>
+:root{--bg:#121014;--panel:#1d1a21;--line:#38323e;--text:#f3eef5;--dim:#aca3b3;--live:255,120,40}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+main{max-width:520px;margin:0 auto;padding:16px 16px 48px}
+button,input,select{font:inherit;color:inherit}
+button{min-height:46px;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 14px;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #fff;outline-offset:2px}
+button.main{background:var(--text);color:#17131a;border-color:var(--text);font-weight:650}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{font-size:22px;margin:0}h2{font-size:17px;margin:30px 0 10px}
+#wall{margin:14px 0 8px;border-radius:14px;border:1px solid var(--line);overflow:hidden;background:#09080a}
+#wall svg{display:block;width:100%}
+#status{margin:0 0 14px;color:var(--dim);min-height:23px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.strip{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.strip input[type=text]{flex:1;min-width:0}
+input[type=text],select{min-height:46px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+input[type=range]{width:100%;height:36px;accent-color:rgb(var(--live))}
+input[type=color]{width:52px;height:46px;padding:3px;border:1px solid var(--line);background:var(--panel);border-radius:10px}
+label.f{display:block;margin-top:12px;color:var(--dim)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.scene{text-align:left;padding:0;overflow:hidden;width:100%;height:100%;display:flex;flex-direction:column}
+.scene i{display:flex;width:100%;height:38px;flex:none}.scene i b{flex:1}
+.scene span{padding:9px 12px 0;font-weight:600}.scene small{padding:1px 12px 10px;color:var(--dim);line-height:1.35}
+.scene[aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 1px #fff}
+#pad{height:220px;border-radius:14px;border:1px solid var(--line);touch-action:none;background:linear-gradient(transparent,#09080a),linear-gradient(90deg,red,#ff0,lime,cyan,blue,magenta,red)}
+details{margin-top:28px;border-top:1px solid var(--line)}summary{padding:14px 0;font-weight:650;cursor:pointer}
+label.btn{display:inline-flex;align-items:center;min-height:46px;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 14px;cursor:pointer}
+label.btn:focus-within{outline:2px solid #fff}label.btn input{position:absolute;opacity:0;width:1px;height:1px}
+.wrap{position:relative}.del{position:absolute;right:4px;top:-6px;min-height:44px;width:44px;padding:0;background:none;border:0;font-size:22px;text-shadow:0 0 4px #000,0 0 4px #000}
+[aria-pressed=true].tog{background:var(--text);color:#17131a}
+.small{color:var(--dim);font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Strip Lights</h1><button id="power" class="tog" aria-pressed="true">On</button></header>
+<div id="wall" aria-hidden="true"><svg viewBox="0 0 360 170"><defs>
+<radialGradient id="ga"><stop offset="0" stop-color="var(--a)" stop-opacity=".95"/><stop offset="1" stop-color="var(--a)" stop-opacity="0"/></radialGradient>
+<radialGradient id="gb"><stop offset="0" stop-color="var(--b)" stop-opacity=".95"/><stop offset="1" stop-color="var(--b)" stop-opacity="0"/></radialGradient></defs>
+<path d="M0 132H360" stroke="#2a252f"/><ellipse cx="92" cy="80" rx="120" ry="72" fill="url(#ga)"/><path d="M24 80H160" stroke="var(--a)" stroke-width="3"/>
+<path d="M20 84h144v7H20zM27 91h130v45H27z" fill="#17141b"/><path d="M70 91v45M114 91v45" stroke="#2a252f"/>
+<ellipse cx="268" cy="138" rx="112" ry="34" fill="url(#gb)"/><path d="M204 128H340" stroke="var(--b)" stroke-width="3"/>
+<path d="M196 76h7v60h-7zM203 108h140v18H203zM336 126h6v10h-6z" fill="#17141b"/><rect x="208" y="97" width="34" height="12" rx="5" fill="#2e2935"/><path d="M246 99h88q9 0 9 9H240z" fill="#241f2a"/>
+<text x="92" y="160" fill="#aca3b3" font-size="11" text-anchor="middle">Counter</text><text x="268" y="160" fill="#aca3b3" font-size="11" text-anchor="middle">Bed</text></svg></div>
+<p id="status" role="status">Not connected. You can still preview scenes here.</p>
+<div id="strips"></div>
+<div class="row"><button id="add" class="main">Connect a strip</button><button id="addAny">Can't find it? Show all</button></div>
+
+<label class="f">Brightness<input id="bri" type="range" min="2" max="100" value="100"></label>
+<label class="f">Speed<input id="spd" type="range" min="-6" max="6" value="0"></label>
+<div class="row"><button id="steady" class="tog" aria-pressed="true">Keep lights on</button><button id="mic" class="tog" aria-pressed="false">React to music</button><button id="surprise" class="tog" aria-pressed="false">Surprise me</button>
+<label class="btn">Steal colours from a photo<input id="photo" type="file" accept="image/*"></label></div>
+<p class="small">Keep lights on stops scenes from going dark. Turn it off for full lightning and dragon fire. Music sends bass to the bed and treble to the counter. Surprise me drifts to a new scene every few minutes.</p>
+<label class="f">Fade out and switch off<br><select id="sleep"><option value="0">Never</option><option value="15">In 15 minutes</option><option value="30">In 30 minutes</option><option value="60">In 1 hour</option></select></label>
+<div id="groups"></div>
+<h2>Play it with your finger</h2><div id="pad" role="img" aria-label="Touch pad: slide to change colour and brightness"></div>
+<p class="small">The counter follows your finger. The bed copies it a moment later, like an echo.</p>
+<h2>One colour</h2>
+<div class="row"><input id="solid" type="color" value="#ffa800" aria-label="Pick one colour"><button id="warm">Warm white</button><button id="white">White</button></div>
+<details><summary>Build your own scene</summary>
+
+<div id="cols" class="row"></div>
+<div class="row" style="margin-top:8px"><button id="plus">Add colour</button><button id="minus">Remove last</button></div>
+<label class="f">Style<br><select id="style"><option value="fade">Smooth fade</option><option value="chase">Pass it between strips</option><option value="breathe">Breathe</option><option value="flicker">Flicker like fire</option></select></label>
+<label class="f"><span id="secT">4 seconds per colour</span><input id="sec" type="range" min="1" max="30" step="0.5" value="4"></label>
+<div class="row"><input id="name" type="text" maxlength="24" placeholder="Scene name" aria-label="Scene name" style="flex:1;min-width:0"><button id="try">Preview</button><button id="save" class="main">Save</button></div>
+</details>
+<p class="small">Keep this page open while a moving scene runs. A single colour stays on after you leave.</p>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+/* ---- BLEDOM protocol: 9-byte packets to service fff0, characteristic fff3 ---- */
+const SVC=0xfff0,CHR=0xfff3;
+const CMD={
+  on:[0x7e,0,4,0xf0,0,1,0xff,0,0xef],
+  off:[0x7e,0,4,0,0,0,0xff,0,0xef],
+  full:[0x7e,0,1,100,0,0,0,0,0xef],
+  rgb:c=>[0x7e,0,5,3,c[0],c[1],c[2],0,0xef]
+};
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const hex=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16));
+
+/* ---- helpers ---- */
+const {sin,cos,exp,PI,floor,random:rnd,min,max,abs,hypot}=Math,clamp=(x,a=0,b=1)=>max(a,min(b,x)),R=(a,b)=>a+rnd()*(b-a);
+const ease=x=>{x=clamp(x);return x*x*(3-2*x)},mix=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*clamp(k)),dim=(c,k)=>c.map(v=>v*k),plus=(a,b)=>a.map((v,i)=>v+b[i]);
+const hsv=(h,s=1,v=1)=>[5,3,1].map(n=>{const k=(n+((h%360+360)%360)/60)%6;return 255*v*(1-s*max(0,min(k,4-k,1)))});
+const hash=n=>{const x=sin(n*127.1)*43758.5453;return x-floor(x)},noise=x=>{const i=floor(x),f=x-i;return hash(i)+(hash(i+1)-hash(i))*f*f*(3-2*f)};
+const hit=(x,up,down)=>x<0?0:x<up?ease(x/up):exp(-(x-up)/down);
+const SKY=[[0,'#04041a'],[4.5,'#080830'],[5.2,'#5a1e50'],[5.9,'#ff5a28'],[7.5,'#ffaa5a'],[12,'#ffdcaa'],[16,'#ffbe6e'],[18,'#ff7828'],[19.2,'#e62846'],[20,'#501e78'],[21.5,'#0a0a32'],[24,'#04041a']].map(([h,c])=>[h,hex(c)]);
+const sky=h=>{h=(h%24+24)%24;let i=0;while(h>=SKY[i+1][0])i++;return mix(SKY[i][1],SKY[i+1][1],(h-SKY[i][0])/(SKY[i+1][0]-SKY[i][0]))};
+/* ---- scenes: each one returns (time, step) => [counter colour, bed colour] ---- */
+const full=(c,l=1)=>{const m=max(...c,1);return c.map(v=>v/m*255*l)};
+/* always-lit scenes: slide around a ring of colours at constant brightness */
+const glow=(n,d,sec,gap,...pal)=>({g:'Always glowing',n,d,go(){const p=pal.map(hex),z=rnd()*p.length;return t=>[0,gap].map(o=>{const q=z+t/sec+o+.35*sin(t*.11+o*3),k=((floor(q)%p.length)+p.length)%p.length;return full(mix(p[k],p[(k+1)%p.length],ease(q-floor(q))),.92)})}});
+const BUILTIN=[
+glow('Golden hour','Honey, amber and peach, like 6pm in summer.',14,1,'#ff8c14','#ff5a0a','#ffaa3c','#ff6428'),
+glow('Desert dusk','Orange sand under a violet sky.',18,2,'#ff5a0a','#ff283c','#b41eff','#ff3278'),
+glow('Galaxy','Violet, deep blue and pink dust.',16,1.5,'#6e14ff','#1e28ff','#c81eff','#ff288c','#3c3cff'),
+glow('Coral reef','Turquoise water with coral drifting past.',15,2,'#00d2be','#0082ff','#00ffa0','#ff5046'),
+glow('Rainforest','Mossy greens with light coming through.',17,1.3,'#14ff28','#00d264','#a0ff00','#00c8a0'),
+glow('Cotton candy','Soft pink and baby blue swapping places.',16,1,'#ff5aa0','#5aa0ff'),
+glow('Midnight Tokyo','Hot pink at one end, cyan at the other, slowly trading.',20,1,'#ff0078','#00beff'),
+glow('Fire and ice','One side warm, one side cold, then they switch.',24,1,'#ff4600','#28a0ff'),
+glow('Mango','Yellow, orange and a bit of pink.',12,1.5,'#ffb400','#ff6e00','#ff3c50'),
+glow('Red wine','Deep reds and plum. Low-key and warm.',18,1,'#ff0a14','#c8003c','#ff283c','#aa0082'),
+glow('Slow rainbow','Every colour, over about three minutes.',28,3,'#ff0000','#ffb400','#28ff00','#00ffc8','#0050ff','#c800ff'),
+{g:'Always glowing',n:'Free spirit',d:'Invents its own colour pairs forever. No loop.',go(){let h=rnd()*360,g=60,th=h,tg=60,nx=0;return(t,dt)=>{if(t>nx){nx=t+R(12,22);th=h+R(-130,130);tg=R(25,170)}const k=min(1,dt*.18);h+=(th-h)*k;g+=(tg-g)*k;return[hsv(h,.95,.92),hsv(h+g,.95,.92)]}}},
+{g:'Tells a story',n:'Sleeping dragon',d:'It breathes under your bed. Sometimes it wakes.',go(){let w=R(18,30);return t=>{
+  const br=Math.pow(.5-.5*cos(t*2*PI/5.5),1.6);let bed=dim(mix([150,8,0],[255,70,0],br),.12+.6*br),con=dim([90,10,0],.05+.08*br);const x=t-w;
+  if(x>0){const eye=ease(x/2)*(1-ease((x-8)/3)),fire=ease((x-2.6)/.5)*(1-ease((x-6)/2.5)),fl=.6+.4*noise(t*5);bed=mix(bed,[255,150,0],eye*.8);con=mix(con,dim([255,95,8],fl),fire);if(x>12)w=t+R(35,70)}return[con,bed]}}},
+{g:'Tells a story',n:'Thunderstorm',d:'Lightning at the counter, thunder under the bed.',go(){let f=R(3,6),lag=1.5,p=1;return t=>{
+  if(t>f+lag+5){f=t+R(3,14);lag=R(.6,2.8);p=R(.45,1)}const base=dim([16,28,95],.25+.5*noise(t*.35)),x=t-f,l=p*(hit(x,.07,.16)+.6*hit(x-.45,.07,.5)),r=t-f-lag,th=r<0?0:hit(r,.35,1.7)*(.5+.5*noise(t*4));
+  return[mix(base,[215,225,255],l),plus(mix(dim(base,.5),[215,225,255],l*.12),dim([95,30,190],th*.95))]}}},
+{g:'Tells a story',n:'Volcano',d:'Pressure builds, it blows, lava runs to the bed.',go(){return t=>{
+  const x=t%75,q=x/45,cool=ease((x-58)/16);let c=dim([170,8,0],.08+.45*q*q*(.6+.4*noise(t*(1+2*q)))),b=dim([60,0,10],.15+.2*q);
+  if(x>45){const e=ease((x-45)/.7)*(1-ease((x-51)/6)),lava=ease((x-48)/4);c=mix(dim([255,60,0],.55),[255,190,60],e*(.6+.4*noise(t*4)));b=mix(b,dim([255,45,0],.65+.3*noise(t)),lava);c=mix(c,[14,18,45],cool);b=mix(b,[9,0,2],cool)}return[c,b]}}},
+{g:'Tells a story',n:'Hyperspace',d:'Charge up, jump, and arrive at a new planet each time.',go(){let k=-1,h=200;return t=>{const n=floor(t/50),x=t%50;if(n!==k){k=n;h=(h+R(70,290))%360}
+  const old=hsv(h+180,.8,.25);if(x<14){const q=x/14,p=.5-.5*cos(2*PI*(.3*x+.055*x*x));return[mix(old,[40,90,255],q*p),mix(old,[90,30,255],q*(1-p*.5))]}
+  if(x<16){const f=hit(x-14,.25,.6);return[mix([60,60,255],[235,225,255],f),mix([120,20,255],[235,225,255],hit(x-14.35,.25,.6))]}
+  const tun=[hsv(225+50*sin(t*1.7),.9,.5+.5*noise(t*2)),hsv(265+45*sin(t*1.7-1.6),.9,.5+.5*noise(t*2-2))],a=ease((x-32)/3);
+  return[mix(tun[0],hsv(h,.85,.75+.15*sin(t*.5)),a),mix(tun[1],hsv(h+38,.95,.6+.15*sin(t*.5+2)),a)]}}},
+{g:'Tells a story',n:'Two strangers',d:'The strips talk, slowly agree on a colour, then start over.',go(){let h=[10,200],who=0,end=3,joy=-1;return t=>{
+  if(joy>0){if(t>joy){joy=-1;h=[R(0,360)];h[1]=h[0]+R(120,240);end=t+3}const p=.4+.6*(.5-.5*cos(t*5));return[hsv(h[0],.85,p),hsv(h[1],.85,p)]}
+  if(t>end+.7){h[1-who]+=(h[who]-h[1-who])*.22;who=1-who;end=t+R(1.6,4);if(abs(h[0]-h[1])<14)joy=t+7}
+  const talk=t<end?.35+.65*noise(t*3.6+who*50):.2,o=[.13,.13];o[who]=talk;return[hsv(h[0],.95,o[0]),hsv(h[1],.95,o[1])]}}},
+{g:'Tells a story',n:'Neon alley',d:'Buzzing signs, one of them dying, and cars passing.',go(){let g=6,car=9,s=0;return t=>{
+  let a=.75+.12*noise(t*6),b=.65+.1*noise(t*5+9);const x=t-g,off=ease(x/.12)*(1-ease((x-.35)/.12))+ease((x-.8)/.12)*(1-ease((x-1.7)/.3));if(x>3){g=t+R(7,20);s=rnd()<.6?0:1}
+  if(s)b*=1-.93*clamp(off);else a*=1-.93*clamp(off);const y=t-car;if(y>6)car=t+R(12,28);const l=exp(-Math.pow((y-1.2)/.6,2)),m=exp(-Math.pow((y-2.3)/.7,2));
+  return[mix(dim([255,0,110],a),[255,200,120],l*.75),mix(dim([0,190,255],b),[255,60,20],m*.7)]}}},
+{g:'Tells a story',n:'Bull vs bear',d:'A made-up market: green rallies, red sell-offs, one crash.',go(){let v=0,tr=0,next=0,sh=0;return(t,dt)=>{
+  if(t>next){next=t+R(3,8);tr=R(-1,1);if(rnd()<.12)tr=rnd()<.5?-2.4:2.4}v+=((tr+(noise(t*2)-.5)*.9)-v)*min(1,dt*1.2);sh+=(v-sh)*min(1,dt*.35);
+  const c=x=>dim(mix([255,18,0],[0,255,60],.5+x*1.6),.14+.8*clamp(abs(x)/1.4));return[c(v),c(sh)]}}},
+{g:'Tells a story',n:'Comets',d:'One shoots off the counter and lands under the bed.',go(){let s=1,h=30,back=0;return t=>{if(t>s+6.5){s=t+R(0,3);h=R(0,360);back=rnd()<.35?1:0}
+  const x=t-s,a=hit(x,.18,.5),b=hit(x-.85,.12,1.5),e=x>0?ease(x-1)*exp(-x/2.5):0,n=[6,4,24];let p=[plus(n,hsv(h,.65,a)),plus(plus(n,hsv(h,.8,b)),hsv(h+35,1,e*.4))];return back?p.reverse():p}}},
+{g:'Living things and weather',n:'Aurora',d:'Green curtains that ripple, never the same twice.',go(){const z=R(0,500);return t=>[0,1].map(i=>{const q=t*.22+z-i*.7;return hsv(105+95*noise(q)+75*Math.pow(noise(q*.6+40),3),.95,.15+.85*Math.pow(noise(q*2.1+90),1.5))})}},
+{g:'Living things and weather',n:'Tide',d:'A wave leaves the counter, breaks at the bed, pulls back.',go(){return t=>[0,2.6].map(l=>{const x=(((t-l)%10.5)+10.5)%10.5,w=x<2.2?ease(x/2.2):exp(-(x-2.2)/2.4),foam=hit(x-1.9,.4,.9);return mix(mix([0,12,75],[0,170,165],w),[190,255,235],foam*.6)})}},
+{g:'Living things and weather',n:'Jellyfish',d:'Slow glowing pulses drifting through deep water.',go(){return t=>[0,1].map(i=>{const q=t-i*.75,x=((q%4)+4)%4,p=hit(x,.55,1.1);return mix([2,2,34],hsv(235+75*sin(t*.09+i*.4),.8,1),p*(.65+.35*noise(floor(q/4)+7)))})}},
+{g:'Living things and weather',n:'Fireflies',d:'Two of them blink at random until they fall into sync.',go(){let a=0,b=.45,k=0,T=70;return(t,dt)=>{if(t>T){T=t+70;b=a+R(.3,.6);k=0}k=min(1,k+dt/45);const d=sin(2*PI*(b-a));a+=dt*(.36+.12*k*d);b+=dt*(.31-.12*k*d+.05*k);
+  const f=p=>plus([2,9,3],dim([190,255,0],hit((p%1+1)%1,.14,.13)));return[f(a),f(b)]}}},
+{g:'Living things and weather',n:'Lava lamp',d:'Hot blobs rising and sinking between the two.',go(){const z=R(0,300);return t=>{const m=noise(t*.13+z);return[m,1-m].map((v,i)=>hsv(318+75*ease(v)+12*sin(t*.2+i),1,.22+.75*ease(v)))}}},
+{g:'Living things and weather',n:'A day in 12 minutes',d:'Dawn, noon, golden hour, dusk and night, on a loop.',go(){return t=>{const h=5+t/30;return[sky(h),sky(h-.5)]}}},
+{g:'Living things and weather',n:'Sky outside',d:'Matches the time of day right now, all day long.',rt:1,go(){return()=>{const d=new Date(),h=d.getHours()+d.getMinutes()/60+d.getSeconds()/3600;return[sky(h),dim(sky(h-.4),.8)].map(c=>c.map((v,i)=>max(v,[8,6,30][i])))}}},
+{g:'Wind down',n:'Breathe me to sleep',d:'Breathe with it. It slows, dims, then switches off in 20 minutes.',rt:1,go(){let p=0;return(t,dt)=>{const q=clamp(t/1200);p+=dt/(9+4*q);const x=p%1,b=x<.4?ease(x/.4):1-ease((x-.4)/.6);if(t>1200&&power)setPower(false);
+  const c=mix([255,95,20],[190,18,0],q),l=(1-.85*q);return[dim(c,l*(.08+.5*b)),dim(c,l*(.12+.7*b))]}}},
+{g:'Wind down',n:'Last embers',d:'A fire someone forgot to put out.',go(){return t=>[0,30].map((o,i)=>{const n=noise(t*.9+o)*.6+noise(t*2.3+o)*.4;return dim(mix([140,6,0],[255,75,0],n),.1+(i?.5:.3)*n*n)})}}
+];
+/* scenes people build themselves, or steal from a photo */
+function custom(sc){const c=sc.c.map(hex),n=c.length,T=max(1,sc.t);const at=p=>{const f=p-floor(p),i=((floor(p)%n)+n)%n;return mix(c[i],c[(i+1)%n],ease(f))};
+  return t=>[0,1].map(i=>{const p=t/T-i*.5;if(sc.s==='breathe'){const k=((floor(p)%n)+n)%n;return dim(c[k],.06+.94*(.5-.5*cos(2*PI*(p-floor(p)))))}
+    if(sc.s==='flicker')return dim(at(p),.3+.7*noise(t*4+i*40));if(sc.s==='chase'){const x=(((t/T-i*.5)%1)+1)%1,k=((floor(t/T-i*.5)%n)+n)%n;return dim(c[k],.04+.96*hit(x,.2,.25))}return at(p)})}
+const start=sc=>sc.go?sc.go():custom(sc);
+let steady=store.get('steady',true),soft=null;
+let mine=store.get('scenes',[]),roles=store.get('roles',{}),strips=[],power=true,cur=BUILTIN[0],run=start(cur),T=0,last=performance.now(),old=[[0,0,0],[0,0,0]],from=old,xf=1;
+let draft=['#ff5a00','#a000ff'],mic=null,lock=null,auto=0,sleepAt=0,sleepLen=0,finger=null,trail=[];
+const say=t=>$('status').textContent=t;
+/* safety: never more than about three big flashes a second */
+const guard=[0,1].map(()=>({v:0,low:0,up:false,h:[]}));
+function calm(i,c,now){const g=guard[i],l=max(...c);if(l<g.v){g.up=false;g.low=l}else if(!g.up&&l-g.low>45){g.up=true;g.h.push(now)}g.v=l;g.h=g.h.filter(x=>now-x<1000);return g.h.length>3?mix(old[i],c,.08):c}
+function tick(){
+  const now=performance.now(),raw=min(1,(now-last)/1000);last=now;const dt=raw*(cur.rt?1:Math.pow(2,$('spd').value/4));T+=dt;
+  let o=run(T,dt);
+  if(steady&&!cur.rt){const k=min(1,raw*1.4);o=o.map((c,i)=>{const l=max(...c)/255,w=full(c,.6+.4*clamp(l));return soft?mix(soft[i],w,k):w});soft=o}else soft=null;
+  if(finger){trail.push([now,finger]);while(trail.length>2&&now-trail[1][0]>650)trail.shift();o=[finger,trail[0][1]]}
+  if(xf<1){xf=min(1,xf+raw/1.8);o=o.map((c,i)=>mix(from[i],c,ease(xf)))}
+  if(mic){mic.an.getByteFrequencyData(mic.buf);const band=(a,b)=>{let s=0;for(let i=a;i<b;i++)s+=mic.buf[i];return s/((b-a)*255)};
+    [[25,140],[1,8]].forEach(([a,b],i)=>{const s=band(a,b),m=mic.m[i];m.p=max(.12,s,m.p*.996);m.f+=(min(s,m.p)-m.f)*.02;const g=clamp((s-m.f*.7)/(m.p-m.f*.7+.02));m.l+=(g-m.l)*(g>m.l?.55:.14);const top=max(...o[i],1);o[i]=dim(o[i],(.1+.9*m.l)*(255/top))})}
+  let b=$('bri').value/100;
+  if(sleepAt){const left=sleepAt-now;b*=clamp(left/min(sleepLen,6e5));if(left<=0){sleepAt=0;$('sleep').value='0';setPower(false)}}
+  o=o.map((c,i)=>power?calm(i,dim(c,b).map(v=>Math.round(clamp(v,0,255))),now).map(Math.round):[0,0,0]);old=o;
+  const st=document.documentElement.style;st.setProperty('--a','rgb('+o[0]+')');st.setProperty('--b','rgb('+o[1]+')');
+  if(power)strips.forEach(s=>s.colour(o[s.role]));
+  if(auto&&now>auto){auto=now+18e4;let n;do n=BUILTIN[floor(rnd()*(BUILTIN.length-3))];while(n===cur);play(n,true)}
+}
+setInterval(tick,50);
+
+/* ---- Bluetooth ---- */
+class Strip{
+  constructor(d){this.d=d;this.role=roles[d.id]??(strips.some(s=>s.role===0)?1:0);this.ch=null;this.sent='';this.next=null;this.busy=false;this.q=[];this.dead=false;
+    d.addEventListener('gattserverdisconnected',()=>{this.ch=null;render();if(!this.dead)this.retry()})}
+  async open(){
+    const g=await this.d.gatt.connect(),s=await g.getPrimaryService(SVC);
+    this.ch=await s.getCharacteristic(CHR);this.sent='';this.q=[];
+    if(power)this.send(CMD.on,CMD.full);else this.send(CMD.off);
+    render();
+  }
+  async retry(){
+    say('Lost '+this.label()+'. Reconnecting…');
+    for(let i=0;i<4&&!this.dead;i++){await new Promise(r=>setTimeout(r,1000*(i+1)));try{await this.open();say(this.label()+' is back.');return}catch{}}
+    if(!this.dead)say(this.label()+' is out of reach. Remove it, then connect it again.');
+  }
+  label(){return this.role?'Bed strip':'Counter strip'}
+  send(...p){this.q.push(...p);this.pump()}
+  colour(c){const k=c.join();if(k===this.sent||!this.ch)return;this.sent=k;this.next=CMD.rgb(c);this.pump()}
+  async pump(){
+    if(this.busy||!this.ch)return;this.busy=true;
+    try{while(this.ch&&(this.q.length||this.next)){
+      let p=this.q.shift();if(!p){p=this.next;this.next=null}
+      const u=new Uint8Array(p);
+      if(this.ch.properties.writeWithoutResponse)await this.ch.writeValueWithoutResponse(u);else await this.ch.writeValueWithResponse(u);
+      await new Promise(r=>setTimeout(r,20));
+    }}catch(e){this.sent=''}finally{this.busy=false}
+  }
+}
+async function add(all){
+  if(!navigator.bluetooth){say(window.isSecureContext?'This browser can\'t use Bluetooth here. Open the page in Chrome on Android.':'Bluetooth needs a secure https link. Host this page first, then open it in Chrome.');return}
+  try{
+    const o=all?{acceptAllDevices:true}:{filters:['BLEDOM','ELK-','MELK','LED'].map(namePrefix=>({namePrefix}))};
+    const d=await navigator.bluetooth.requestDevice({...o,optionalServices:[SVC]});
+    if(strips.some(s=>s.d.id===d.id)){say('That strip is already added.');return}
+    say('Connecting…');const s=new Strip(d);
+    try{await s.open()}catch(e){s.dead=true;try{d.gatt.disconnect()}catch{}throw e}
+    strips.push(s);render();say('Connected to '+s.label()+'.');keepAwake();
+  }catch(e){
+    if(e.name==='NotFoundError')say('No strip chosen.');
+    else say('Could not connect. Close Lotus Lantern fully and try again. ('+e.message+')');
+  }
+}
+function render(){
+  $('strips').replaceChildren(...strips.map(s=>{
+    const r=document.createElement('div');r.className='strip';
+    const n=document.createElement('select');n.style.flex='1';n.style.minWidth='0';n.setAttribute('aria-label','Where is this strip?');n.append(new Option('Behind the counter',0),new Option('Under the bed',1));n.value=s.role;
+    n.onchange=()=>{const v=+n.value,o=strips.find(q=>q!==s&&q.role===v);if(o)o.role=1-v;s.role=v;strips.forEach(q=>roles[q.d.id]=q.role);store.set('roles',roles);render()};
+    const t=document.createElement('span');t.className='small';t.textContent=s.ch?'Connected':'Offline';
+    const x=document.createElement('button');x.textContent='Remove';x.onclick=()=>{s.dead=true;try{s.d.gatt.disconnect()}catch{}strips=strips.filter(q=>q!==s);render();say('Strip removed.')};
+    r.append(n,t,x);return r}));
+}
+async function keepAwake(){try{if(!lock||lock.released)lock=await navigator.wakeLock.request('screen')}catch{}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&strips.length)keepAwake()});
+
+/* ---- controls ---- */
+function play(sc,keep){if(!keep&&auto){auto=0;$('surprise').setAttribute('aria-pressed',false)}cur=sc;run=start(sc);T=0;from=old;xf=0;finger=null;if(!power)setPower(true);mark()}
+function setPower(v){if(v&&!power&&cur.rt){run=start(cur);T=0}power=v;$('power').textContent=v?'On':'Off';$('power').setAttribute('aria-pressed',v);
+  strips.forEach(s=>{s.next=null;s.sent='';v?s.send(CMD.on,CMD.full):s.send(CMD.off)})}
+let cards=[];
+function mark(){cards.forEach(c=>c.b.setAttribute('aria-pressed',c.sc===cur))}
+function drawScenes(){
+  cards=[];const all=[...BUILTIN,...mine.map(m=>(m.g='Yours',m))];
+  $('groups').replaceChildren(...[...new Set(all.map(x=>x.g))].flatMap(g=>{
+    const h=document.createElement('h2');h.textContent=g;const G=document.createElement('div');G.className='grid';
+    G.append(...all.filter(x=>x.g===g).map(sc=>{
+      const w=document.createElement('div');w.className='wrap';const b=document.createElement('button');b.className='scene';
+      const i=document.createElement('i'),l=document.createElement('b'),r=document.createElement('b');i.append(l,r);
+      const t=document.createElement('span');t.textContent=sc.n;const d=document.createElement('small');d.textContent=sc.d||sc.c.length+' colours';b.append(i,t,d);b.onclick=()=>play(sc);w.append(b);
+      cards.push({sc,b,l,r,f:sc.n==='Breathe me to sleep'?t=>start(sc)(1,t):start(sc),t:0});
+      if(mine.includes(sc)){const x=document.createElement('button');x.className='del';x.textContent='×';x.setAttribute('aria-label','Delete '+sc.n);x.onclick=()=>{mine=mine.filter(m=>m!==sc);store.set('scenes',mine);drawScenes()};w.append(x)}
+      return w}));return[h,G]}));mark();
+}
+setInterval(()=>{if(document.hidden)return;cards.forEach(c=>{const y=c.b.getBoundingClientRect();if(y.bottom<0||y.top>innerHeight)return;c.t+=.1;const o=c.f(c.t,.1);[c.l,c.r].forEach((e,i)=>e.style.background='rgb('+o[i].map(v=>clamp(Math.round(v),0,255))+')')})},100);
+function drawDraft(){$('cols').replaceChildren(...draft.map((c,i)=>{const e=document.createElement('input');e.type='color';e.value=c;e.setAttribute('aria-label','Colour '+(i+1));e.oninput=()=>draft[i]=e.value;return e}))}
+const made=()=>({n:$('name').value.trim()||'My scene',c:[...draft],s:$('style').value,t:+$('sec').value});
+$('power').onclick=()=>setPower(!power);
+$('add').onclick=()=>add(false);$('addAny').onclick=()=>add(true);
+$('steady').setAttribute('aria-pressed',steady);
+$('steady').onclick=()=>{steady=!steady;store.set('steady',steady);$('steady').setAttribute('aria-pressed',steady)};
+$('surprise').onclick=()=>{auto=auto?0:1;$('surprise').setAttribute('aria-pressed',!!auto)};
+$('sleep').onchange=e=>{sleepLen=e.target.value*6e4;sleepAt=sleepLen?performance.now()+sleepLen:0};
+const touch=e=>{const r=$('pad').getBoundingClientRect();finger=hsv(360*clamp((e.clientX-r.left)/r.width),1,max(.03,1-clamp((e.clientY-r.top)/r.height)))};
+$('pad').onpointerdown=e=>{auto=0;$('surprise').setAttribute('aria-pressed',false);if(!power)setPower(true);trail=[];$('pad').setPointerCapture(e.pointerId);touch(e)};
+$('pad').onpointermove=e=>{if(e.buttons)touch(e)};
+$('photo').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{
+  const bm=await createImageBitmap(f),cv=document.createElement('canvas');cv.width=cv.height=48;const x=cv.getContext('2d');x.drawImage(bm,0,0,48,48);const d=x.getImageData(0,0,48,48).data,bins={};
+  for(let i=0;i<d.length;i+=4){const c=[d[i],d[i+1],d[i+2]],hi=max(...c),lo=min(...c),s=hi?(hi-lo)/hi:0;if(hi<35)continue;let h=0;if(hi>lo){const q=hi-lo;h=hi===c[0]?((c[1]-c[2])/q+6)%6:hi===c[1]?(c[2]-c[0])/q+2:(c[0]-c[1])/q+4}
+    const k=s<.18?'w':floor(h*2),w=(s+.08)*hi,b=bins[k]??={w:0,c:[0,0,0]};b.w+=w;c.forEach((v,j)=>b.c[j]+=v*w)}
+  const pal=Object.values(bins).sort((a,b)=>b.w-a.w).slice(0,5).map(b=>{let c=b.c.map(v=>v/b.w),lo=min(...c),hi=max(...c);c=c.map(v=>(v-lo*.65)/(hi-lo*.65)*255);return'#'+c.map(v=>Math.round(clamp(v,0,255)).toString(16).padStart(2,'0')).join('')});
+  if(!pal.length){say('That photo is too dark to pull colours from.');return}
+  const sc={n:'Photo '+(mine.length+1),c:pal,s:'fade',t:6};mine.push(sc);store.set('scenes',mine);drawScenes();play(sc);say('Took '+pal.length+' colours from your photo and saved them as “'+sc.n+'”.')
+ }catch{say('Could not read that photo. Try a JPG or a screenshot.')}e.target.value=''};
+const solid=c=>play({n:'',c:[c],s:'fade',t:5});
+$('solid').oninput=e=>solid(e.target.value);$('warm').onclick=()=>solid('#ff8c32');$('white').onclick=()=>solid('#ffffff');
+$('plus').onclick=()=>{if(draft.length<8){draft.push('#00a0ff');drawDraft()}};
+$('minus').onclick=()=>{if(draft.length>1){draft.pop();drawDraft()}};
+$('sec').oninput=e=>$('secT').textContent=e.target.value+' seconds per colour';
+$('try').onclick=()=>play(made());
+$('save').onclick=()=>{const s=made();mine.push(s);store.set('scenes',mine);drawScenes();play(s);say('Saved “'+s.n+'”.')};
+$('mic').onclick=async()=>{
+  if(mic){mic.st.getTracks().forEach(t=>t.stop());mic.ax.close();mic=null}
+  else try{
+    const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    const ax=new AudioContext(),an=ax.createAnalyser();await ax.resume();an.fftSize=1024;an.smoothingTimeConstant=.35;ax.createMediaStreamSource(st).connect(an);
+    mic={st,ax,an,buf:new Uint8Array(an.frequencyBinCount),m:[0,1].map(()=>({p:.3,f:0,l:0}))};
+  }catch{say('The mic is blocked. Allow it in the browser\'s site settings.')}
+  $('mic').setAttribute('aria-pressed',!!mic);
+};
+drawScenes();drawDraft();
+/* reconnect strips approved earlier, where this Chrome supports it */
+(async()=>{try{for(const d of await navigator.bluetooth.getDevices()){const s=new Strip(d);try{await s.open();strips.push(s);render();say('Reconnected.')}catch{s.dead=true}}}catch{}})();
+</script>
+</body>
+</html>

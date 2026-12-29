@@ -1,0 +1,1 @@
+{"name": "Strip Lights", "short_name": "Lights", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#121014", "theme_color": "#121014", "icons": [{"src": "icon.png", "sizes": "512x512", "type": "image/png"}]}
