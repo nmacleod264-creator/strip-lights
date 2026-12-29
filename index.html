@@ -56,7 +56,12 @@ label.btn:focus-within{outline:2px solid #fff}label.btn input{position:absolute;
 <div id="strips"></div>
 <div class="row"><button id="add" class="main">Connect a strip</button><button id="addAny">Can't find it? Show all</button></div>
 
+<div class="row" style="margin-top:8px"><button id="fix">Fix wrong colours</button><button id="boost" class="tog" aria-pressed="false">Extra bright</button></div>
+<div id="check" hidden><p id="ask"></p><div class="row" id="answers"></div></div>
+<p class="small">Extra bright uses all three LEDs at once, so colours look a bit softer.</p>
 <label class="f">Brightness<input id="bri" type="range" min="2" max="100" value="100"></label>
+<label class="f">Green strength (lower it if orange looks yellow)<input id="tg" type="range" min="30" max="100"></label>
+<label class="f">Blue strength (lower it if white looks cold)<input id="tb" type="range" min="30" max="100"></label>
 <label class="f">Speed<input id="spd" type="range" min="-6" max="6" value="0"></label>
 <div class="row"><button id="steady" class="tog" aria-pressed="true">Keep lights on</button><button id="mic" class="tog" aria-pressed="false">React to music</button><button id="surprise" class="tog" aria-pressed="false">Surprise me</button>
 <label class="btn">Steal colours from a photo<input id="photo" type="file" accept="image/*"></label></div>
@@ -86,6 +91,7 @@ const CMD={
   on:[0x7e,0,4,0xf0,0,1,0xff,0,0xef],
   off:[0x7e,0,4,0,0,0,0xff,0,0xef],
   full:[0x7e,0,1,100,0,0,0,0,0xef],
+  full2:[0x7e,4,1,100,1,0xff,2,1,0xef],
   rgb:c=>[0x7e,0,5,3,c[0],c[1],c[2],0,0xef]
 };
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
@@ -102,7 +108,7 @@ const sky=h=>{h=(h%24+24)%24;let i=0;while(h>=SKY[i+1][0])i++;return mix(SKY[i][
 /* ---- scenes: each one returns (time, step) => [counter colour, bed colour] ---- */
 const full=(c,l=1)=>{const m=max(...c,1);return c.map(v=>v/m*255*l)};
 /* always-lit scenes: slide around a ring of colours at constant brightness */
-const glow=(n,d,sec,gap,...pal)=>({g:'Always glowing',n,d,go(){const p=pal.map(hex),z=rnd()*p.length;return t=>[0,gap].map(o=>{const q=z+t/sec+o+.35*sin(t*.11+o*3),k=((floor(q)%p.length)+p.length)%p.length;return full(mix(p[k],p[(k+1)%p.length],ease(q-floor(q))),.92)})}});
+const glow=(n,d,sec,gap,...pal)=>({g:'Always glowing',n,d,go(){const p=pal.map(hex),z=rnd()*p.length;return t=>[0,gap].map(o=>{const q=z+t/sec+o+.35*sin(t*.11+o*3),k=((floor(q)%p.length)+p.length)%p.length;return full(mix(p[k],p[(k+1)%p.length],ease(q-floor(q))),1)})}});
 const BUILTIN=[
 glow('Golden hour','Honey, amber and peach, like 6pm in summer.',14,1,'#ff8c14','#ff5a0a','#ffaa3c','#ff6428'),
 glow('Desert dusk','Orange sand under a violet sky.',18,2,'#ff5a0a','#ff283c','#b41eff','#ff3278'),
@@ -115,7 +121,7 @@ glow('Fire and ice','One side warm, one side cold, then they switch.',24,1,'#ff4
 glow('Mango','Yellow, orange and a bit of pink.',12,1.5,'#ffb400','#ff6e00','#ff3c50'),
 glow('Red wine','Deep reds and plum. Low-key and warm.',18,1,'#ff0a14','#c8003c','#ff283c','#aa0082'),
 glow('Slow rainbow','Every colour, over about three minutes.',28,3,'#ff0000','#ffb400','#28ff00','#00ffc8','#0050ff','#c800ff'),
-{g:'Always glowing',n:'Free spirit',d:'Invents its own colour pairs forever. No loop.',go(){let h=rnd()*360,g=60,th=h,tg=60,nx=0;return(t,dt)=>{if(t>nx){nx=t+R(12,22);th=h+R(-130,130);tg=R(25,170)}const k=min(1,dt*.18);h+=(th-h)*k;g+=(tg-g)*k;return[hsv(h,.95,.92),hsv(h+g,.95,.92)]}}},
+{g:'Always glowing',n:'Free spirit',d:'Invents its own colour pairs forever. No loop.',go(){let h=rnd()*360,g=60,th=h,tg=60,nx=0;return(t,dt)=>{if(t>nx){nx=t+R(12,22);th=h+R(-130,130);tg=R(25,170)}const k=min(1,dt*.18);h+=(th-h)*k;g+=(tg-g)*k;return[hsv(h,.95,1),hsv(h+g,.95,1)]}}},
 {g:'Tells a story',n:'Sleeping dragon',d:'It breathes under your bed. Sometimes it wakes.',go(){let w=R(18,30);return t=>{
   const br=Math.pow(.5-.5*cos(t*2*PI/5.5),1.6);let bed=dim(mix([150,8,0],[255,70,0],br),.12+.6*br),con=dim([90,10,0],.05+.08*br);const x=t-w;
   if(x>0){const eye=ease(x/2)*(1-ease((x-8)/3)),fire=ease((x-2.6)/.5)*(1-ease((x-6)/2.5)),fl=.6+.4*noise(t*5);bed=mix(bed,[255,150,0],eye*.8);con=mix(con,dim([255,95,8],fl),fire);if(x>12)w=t+R(35,70)}return[con,bed]}}},
@@ -163,6 +169,10 @@ const start=sc=>sc.go?sc.go():custom(sc);
 let steady=store.get('steady',true),soft=null;
 let mine=store.get('scenes',[]),roles=store.get('roles',{}),strips=[],power=true,cur=BUILTIN[0],run=start(cur),T=0,last=performance.now(),old=[[0,0,0],[0,0,0]],from=old,xf=1;
 let draft=['#ff5a00','#a000ff'],mic=null,lock=null,auto=0,sleepAt=0,sleepLen=0,finger=null,trail=[];
+/* screen colour -> LED colour: strips are linear, screens are not, so side channels need lowering */
+let tune=store.get('tune',{g:100,b:100,boost:false}),order=store.get('order',{}),test=null;
+function led(c,s){const m=max(...c);if(m<1)return[0,0,0];let d=c.map(v=>Math.pow(v/m,2)*m);d[1]*=tune.g/100;d[2]*=tune.b/100;const p=max(...d,1);d=d.map(v=>v*m/p);
+  if(tune.boost)d=d.map(v=>v+(m-v)*.22);const o=order[s.d.id]||[0,1,2];return o.map(ch=>Math.round(clamp(d[ch],0,255)))}
 const say=t=>$('status').textContent=t;
 /* safety: never more than about three big flashes a second */
 const guard=[0,1].map(()=>({v:0,low:0,up:false,h:[]}));
@@ -170,7 +180,7 @@ function calm(i,c,now){const g=guard[i],l=max(...c);if(l<g.v){g.up=false;g.low=l
 function tick(){
   const now=performance.now(),raw=min(1,(now-last)/1000);last=now;const dt=raw*(cur.rt?1:Math.pow(2,$('spd').value/4));T+=dt;
   let o=run(T,dt);
-  if(steady&&!cur.rt){const k=min(1,raw*1.4);o=o.map((c,i)=>{const l=max(...c)/255,w=full(c,.6+.4*clamp(l));return soft?mix(soft[i],w,k):w});soft=o}else soft=null;
+  if(steady&&!cur.rt){const k=min(1,raw*1.4);o=o.map((c,i)=>{const l=max(...c)/255,w=full(c,.8+.2*clamp(l));return soft?mix(soft[i],w,k):w});soft=o}else soft=null;
   if(finger){trail.push([now,finger]);while(trail.length>2&&now-trail[1][0]>650)trail.shift();o=[finger,trail[0][1]]}
   if(xf<1){xf=min(1,xf+raw/1.8);o=o.map((c,i)=>mix(from[i],c,ease(xf)))}
   if(mic){mic.an.getByteFrequencyData(mic.buf);const band=(a,b)=>{let s=0;for(let i=a;i<b;i++)s+=mic.buf[i];return s/((b-a)*255)};
@@ -179,7 +189,7 @@ function tick(){
   if(sleepAt){const left=sleepAt-now;b*=clamp(left/min(sleepLen,6e5));if(left<=0){sleepAt=0;$('sleep').value='0';setPower(false)}}
   o=o.map((c,i)=>power?calm(i,dim(c,b).map(v=>Math.round(clamp(v,0,255))),now).map(Math.round):[0,0,0]);old=o;
   const st=document.documentElement.style;st.setProperty('--a','rgb('+o[0]+')');st.setProperty('--b','rgb('+o[1]+')');
-  if(power)strips.forEach(s=>s.colour(o[s.role]));
+  if(power)strips.forEach(s=>s.colour(test?(s===test.s?test.c:[0,0,0]):led(o[s.role],s)));
   if(auto&&now>auto){auto=now+18e4;let n;do n=BUILTIN[floor(rnd()*(BUILTIN.length-3))];while(n===cur);play(n,true)}
 }
 setInterval(tick,50);
@@ -191,7 +201,7 @@ class Strip{
   async open(){
     const g=await this.d.gatt.connect(),s=await g.getPrimaryService(SVC);
     this.ch=await s.getCharacteristic(CHR);this.sent='';this.q=[];
-    if(power)this.send(CMD.on,CMD.full);else this.send(CMD.off);
+    if(power)this.send(CMD.on,CMD.full,CMD.full2);else this.send(CMD.off);
     render();
   }
   async retry(){
@@ -241,7 +251,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&strips.le
 /* ---- controls ---- */
 function play(sc,keep){if(!keep&&auto){auto=0;$('surprise').setAttribute('aria-pressed',false)}cur=sc;run=start(sc);T=0;from=old;xf=0;finger=null;if(!power)setPower(true);mark()}
 function setPower(v){if(v&&!power&&cur.rt){run=start(cur);T=0}power=v;$('power').textContent=v?'On':'Off';$('power').setAttribute('aria-pressed',v);
-  strips.forEach(s=>{s.next=null;s.sent='';v?s.send(CMD.on,CMD.full):s.send(CMD.off)})}
+  strips.forEach(s=>{s.next=null;s.sent='';v?s.send(CMD.on,CMD.full,CMD.full2):s.send(CMD.off)})}
 let cards=[];
 function mark(){cards.forEach(c=>c.b.setAttribute('aria-pressed',c.sc===cur))}
 function drawScenes(){
@@ -292,6 +302,18 @@ $('mic').onclick=async()=>{
   }catch{say('The mic is blocked. Allow it in the browser\'s site settings.')}
   $('mic').setAttribute('aria-pressed',!!mic);
 };
+$('tg').value=tune.g;$('tb').value=tune.b;$('boost').setAttribute('aria-pressed',tune.boost);
+$('tg').oninput=e=>{tune.g=+e.target.value;store.set('tune',tune)};$('tb').oninput=e=>{tune.b=+e.target.value;store.set('tune',tune)};
+$('boost').onclick=()=>{tune.boost=!tune.boost;store.set('tune',tune);$('boost').setAttribute('aria-pressed',tune.boost)};
+/* colour check: light one wire at a time and ask what it looks like */
+function question(text,opts){$('check').hidden=false;$('ask').textContent=text;return new Promise(r=>$('answers').replaceChildren(...opts.map(([t,v])=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>r(v);return b})))}
+$('fix').onclick=async()=>{
+  if(test)return;if(!strips.length){say('Connect a strip first, then run the colour check.');return}if(!power)setPower(true);const seen=[['Red',0],['Green',1],['Blue',2],['Something else',-1]];let note='Colour check done.';
+  for(const s of [...strips]){const got=[];
+    for(let ch=0;ch<2;ch++){test={s,c:[0,1,2].map(i=>i===ch?255:0)};got.push(await question('What colour is the '+s.label().toLowerCase()+' right now?',seen))}
+    if(got.includes(-1)||got[0]===got[1]){note='Those answers did not match a normal strip, so nothing was changed for the '+s.label().toLowerCase()+'. Tell Claude what you saw.';continue}
+    const o=[got[0],got[1],3-got[0]-got[1]];order[s.d.id]=o;store.set('order',order);if(o.join()!=='0,1,2')note='Found swapped colours and fixed them.'}
+  test=null;$('check').hidden=true;say(note)};
 drawScenes();drawDraft();
 /* reconnect strips approved earlier, where this Chrome supports it */
 (async()=>{try{for(const d of await navigator.bluetooth.getDevices()){const s=new Strip(d);try{await s.open();strips.push(s);render();say('Reconnected.')}catch{s.dead=true}}}catch{}})();
